@@ -1,0 +1,17 @@
+[Unit]
+Description=YugabyteDB Master Server
+After=network.target
+
+[Service]
+User=yugabyte
+LimitNOFILE=1048576
+ExecStart=/home/yugabyte/current/bin/yb-master \
+  --fs_data_dirs="/home/yugabyte/disk1" \
+  --rpc_bind_address={{ ansible_host }} \
+  --server_broadcast_address={{ ansible_host }} \
+  --master_addresses={% for host in groups['yugabyte_masters'] %}{{ hostvars[host]['ansible_host'] }}:7100{% if not loop.last %},{% endif %}{% endfor %} \
+  --cloud_location={{ yb_cloud }}.{{ yb_region }}.{{ yb_zone }}
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

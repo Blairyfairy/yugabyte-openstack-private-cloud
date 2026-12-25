@@ -1,0 +1,17 @@
+[Unit]
+Description=YugabyteDB Tablet Server
+After=network.target yb-master.service
+
+[Service]
+User=yugabyte
+LimitNOFILE=1048576
+ExecStart=/home/yugabyte/current/bin/yb-tserver \
+  --fs_data_dirs="/home/yugabyte/disk1" \
+  --rpc_bind_address={{ ansible_host }} \
+  --server_broadcast_address={{ ansible_host }} \
+  --tserver_master_addrs={% for host in groups['yugabyte_masters'] %}{{ hostvars[host]['ansible_host'] }}:7100{% if not loop.last %},{% endif %}{% endfor %} \
+  --cloud_location={{ yb_cloud }}.{{ yb_region }}.{{ yb_zone }}
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

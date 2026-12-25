@@ -1,0 +1,5 @@
+---
+- hosts: yugabyte_cluster
+  become: yes
+  roles:
+    - yugabyte

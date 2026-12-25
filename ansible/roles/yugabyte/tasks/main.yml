@@ -1,0 +1,73 @@
+---
+- name: Disable Swap for database performance
+  command: swapoff -a
+  changed_when: false
+
+- name: Set OS kernel parameters for YugabyteDB
+  sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: yes
+  with_dict:
+    vm.swappiness: "1"
+    net.core.somaxconn: "10240"
+    vm.max_map_count: "1048576"
+
+- name: Install required dependencies
+  apt:
+    name:
+      - python3-psutil
+      - curl
+      - ntp
+    state: present
+    update_cache: yes
+
+- name: Create Yugabyte user and group
+  group:
+    name: yugabyte
+    state: present
+- user:
+    name: yugabyte
+    group: yugabyte
+    shell: /bin/bash
+    create_home: yes
+
+- name: Download and extract YugabyteDB binaries
+  unarchive:
+    src: https://downloads.yugabyte.com/releases/2.21.0.0/yugabyte-2.21.0.0-b145.tar.gz
+    dest: /home/yugabyte/
+    remote_src: yes
+    creates: /home/yugabyte/yugabyte-2.21.0.0
+  become_user: yugabyte
+
+- name: Symlink Yugabyte home directory
+  file:
+    src: /home/yugabyte/yugabyte-2.21.0.0
+    dest: /home/yugabyte/current
+    state: link
+  become_user: yugabyte
+
+- name: Configure YB-Master service template
+  template:
+    src: yb-master.j2
+    dest: /etc/systemd/system/yb-master.service
+    mode: '0644'
+  notify: Restart yb-master
+
+- name: Configure YB-TServer service template
+  template:
+    src: yb-tserver.j2
+    dest: /etc/systemd/system/yb-tserver.service
+    mode: '0644'
+  notify: Restart yb-tserver
+
+- name: Enable and start Yugabyte services
+  systemd:
+    name: "{{ item }}"
+    enabled: yes
+    state: started
+    daemon_reload: yes
+  with_items:
+    - yb-master
+    - yb-tserver
